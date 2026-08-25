@@ -840,7 +840,7 @@ function registrarFicha(){
       replyto: val("p1_email"),
       message: textoResumo()
     };
-    if (CONFIG.emailRegistro) payload.ccemail = CONFIG.emailRegistro;
+    if (CONFIG.emailRegistro) payload.message = "Encaminhar para: " + CONFIG.emailRegistro + "\n\n" + payload.message;
     fetch("https://api.web3forms.com/submit", {
       method:"POST",
       headers:{"Content-Type":"application/json", "Accept":"application/json"},
