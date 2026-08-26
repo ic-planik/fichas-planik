@@ -504,16 +504,7 @@
    CONFIGURAÇÃO — edite apenas este bloco
    ===================================================================== */
 const CONFIG = {
-  versao: "PARCERIAS",                 // "VENDAS" ou "PARCERIAS"
-  // Chave gratuita do Web3Forms (https://web3forms.com) vinculada ao e-mail
-  // que RECEBE o registro. Ao clicar em "Baixar PDF", a ficha é registrada
-  // automaticamente por e-mail (processo interno, invisível ao cliente).
-  // Enquanto a chave estiver vazia, apenas o download do PDF funciona.
-  web3formsKey: "558f48cb-cde4-430e-b3ca-d31795db8d6a",
-  // Diretor responsável por esta versão (indicado no corpo do registro).
-  emailRegistro: "henrique.schmidt@planik.com.br",
-  // Caixa que recebe o e-mail de registro com o PDF anexado (via FormSubmit.co).
-  emailCaixaRegistro: "fichas@planik.com.br"
+  versao: "PARCERIAS"                 // "VENDAS" ou "PARCERIAS"
 };
 /* ===================================================================== */
 
@@ -827,66 +818,13 @@ async function gerarPdf(){
   return pdfBlob;
 }
 
-/* ---------- Registro interno da incorporadora (invisível ao cliente) ---------- */
-function textoResumo(){
-  return coletar().map(([sec,campos]) =>
-    sec + "\n" + campos.filter(([,v]) => v).map(([r,v]) => `  ${r}: ${v}`).join("\n")
-  ).join("\n\n");
-}
-
-// Mascara documentos no corpo do e-mail (o filtro anti-dados-pessoais do servidor
-// de e-mail descarta mensagens com CPF completo; o dado íntegro segue no PDF).
-function mascararDocs(texto){
-  return texto
-    .replace(/\d{3}\.\d{3}\.\d{3}-\d{2}/g, m => m.slice(0,3) + ".***.***-" + m.slice(-2))
-    .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g, m => m.slice(0,2) + ".***.***\/****-" + m.slice(-2))
-    .replace(/(RG nº: )([^\n]+)/g, (m,p1,p2) => p1 + p2.slice(0,2) + "*****");
-}
-
-function registrarFicha(pdfBlob){
-  // Registro interno da Planik — roda em segundo plano, invisível ao cliente.
-  try{
-    const nomeCliente = val("p1_nome") || val("pj_razao");
-    const assunto = `Ficha Cadastral Planik ${CONFIG.versao} — ${nomeCliente} — ${val("empreendimento")} ${val("unidade")}`;
-    const resumo = "Encaminhar para: " + CONFIG.emailRegistro + "\n\n" + mascararDocs(textoResumo());
-    // 1) E-mail com o PDF da ficha anexado (FormSubmit.co)
-    if (pdfBlob && CONFIG.emailCaixaRegistro){
-      const fd = new FormData();
-      fd.append("_subject", assunto);
-      fd.append("_template", "box");
-      fd.append("_captcha", "false");
-      fd.append("name", nomeCliente);
-      fd.append("email", val("p1_email") || val("pj_email") || CONFIG.emailCaixaRegistro);
-      fd.append("message", resumo);
-      fd.append("attachment", pdfBlob, nomeArquivo());
-      fetch("https://formsubmit.co/ajax/" + CONFIG.emailCaixaRegistro, {method:"POST", body: fd}).catch(() => {});
-    }
-    // 2) Cópia de segurança no painel do Web3Forms (texto, sem anexo)
-    if (CONFIG.web3formsKey){
-      fetch("https://api.web3forms.com/submit", {
-        method:"POST",
-        headers:{"Content-Type":"application/json", "Accept":"application/json"},
-        body: JSON.stringify({
-          access_key: CONFIG.web3formsKey,
-          subject: assunto,
-          from_name: nomeCliente,
-          replyto: val("p1_email"),
-          message: resumo
-        }),
-        keepalive: true
-      }).catch(() => {});
-    }
-  } catch(e){ /* silencioso */ }
-}
-
-/* ---------- Botão único: baixa o PDF (e registra em segundo plano) ---------- */
+/* ---------- Botão único: baixa o PDF da ficha ---------- */
 $("btnPdf").addEventListener("click", async () => {
   if (!validar()) return;
   const btn = $("btnPdf"); btn.disabled = true;
   mostrarStatus("ok","Gerando o PDF da sua ficha…");
   try {
-    const pdfBlob = await gerarPdf();
-    registrarFicha(pdfBlob);
+    await gerarPdf();
     mostrarStatus("ok","PDF baixado com sucesso! Agora é só enviar o arquivo ao seu gerente de vendas.");
   } catch(e){
     mostrarStatus("erro","Não foi possível gerar o PDF: " + e.message);
