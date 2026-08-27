@@ -105,8 +105,9 @@
   #printArea .rot{font-size:8px; font-weight:700; text-transform:uppercase; color:#333; display:block;}
   #printArea .val{font-size:11px; min-height:13px; display:block;}
   #printArea .p-lgpd{border:1px solid #999; padding:6px 8px; margin-top:8px; font-size:9px; text-align:justify;}
-  #printArea .p-ass{margin-top:74px; display:flex; gap:30px;}
-  #printArea .p-ass div{flex:1; border-top:1px solid #000; text-align:center; font-size:9px; padding-top:3px; text-transform:uppercase;}
+  #printArea .p-ass{margin-top:74px; display:flex; gap:30px; align-items:flex-end;}
+  #printArea .p-ass .p-sigline{flex:1; max-width:46%; border-top:1px solid #000; text-align:center; font-size:9px; padding-top:3px; text-transform:uppercase;}
+  #printArea .p-ass .p-localdata{flex:1; text-align:right; font-size:9px; text-transform:uppercase;}
 </style>
 </head>
 <body>
@@ -462,22 +463,13 @@
         </div>
         <div class="grade" style="margin-top:14px">
           <div class="campo c-6" id="sigBloco1">
-            <label id="sigLabel1">Assinatura do 1º proponente <span class="ob">*</span></label>
+            <label id="sigLabel1">Assinatura do cliente <span class="ob">*</span></label>
             <div class="sig-box">
               <canvas id="sig1" width="700" height="200"></canvas>
               <div class="sig-linha"></div>
               <div class="sig-hint">Assine aqui usando o dedo (celular) ou o mouse</div>
             </div>
             <div><button type="button" class="sig-limpar" id="sig1Limpar">Limpar assinatura</button></div>
-          </div>
-          <div class="campo c-6" id="sigBloco2" style="display:none">
-            <label>Assinatura do cônjuge / 2º proponente <span class="ob">*</span></label>
-            <div class="sig-box">
-              <canvas id="sig2" width="700" height="200"></canvas>
-              <div class="sig-linha"></div>
-              <div class="sig-hint">Assine aqui usando o dedo (celular) ou o mouse</div>
-            </div>
-            <div><button type="button" class="sig-limpar" id="sig2Limpar">Limpar assinatura</button></div>
           </div>
         </div>
       </div>
@@ -504,7 +496,11 @@
    CONFIGURAÇÃO — edite apenas este bloco
    ===================================================================== */
 const CONFIG = {
-  versao: "VENDAS"                 // "VENDAS" ou "PARCERIAS"
+  versao: "VENDAS",                // "VENDAS" ou "PARCERIAS"
+  // Banco de dados Planik (Supabase) — registro interno das fichas.
+  // A chave abaixo é pública por design: só permite GRAVAR fichas, nunca ler.
+  supabaseUrl: "https://adhjwmilqeumnhjatopk.supabase.co",
+  supabaseKey: "sb_publishable_nTevF9-u8yd_DUv3hqoYow_zt8bM5rI"
 };
 /* ===================================================================== */
 
@@ -575,7 +571,7 @@ function aplicarTipoPessoa(){
   $("blocoPJ").style.display = pj ? "" : "none";
   document.querySelectorAll("#blocoPJ [data-req-pj]").forEach(el => el.required = pj);
   $("tituloP1").textContent = pj ? "Dados do representante legal" : "Dados pessoais do 1º proponente";
-  $("sigLabel1").innerHTML = (pj ? "Assinatura do representante legal" : "Assinatura do 1º proponente") + ' <span class="ob">*</span>';
+  $("sigLabel1").innerHTML = (pj ? "Assinatura do representante legal" : "Assinatura do cliente") + ' <span class="ob">*</span>';
   $("blocoProfP1").style.display = pj ? "none" : "";
   $("toggleConjugeBox").style.display = pj ? "none" : "";
   if (pj && $("temConjuge").checked){
@@ -601,7 +597,6 @@ ligarEstadoCivil("p2_estcivil","p2_regime","p2_dtcas");
 $("temConjuge").addEventListener("change", () => {
   const on = $("temConjuge").checked;
   $("blocoConjuge").style.display = on ? "" : "none";
-  $("sigBloco2").style.display = on ? "" : "none";
   document.querySelectorAll("#blocoConjuge [data-req]").forEach(el => el.required = on);
   if (on) $("blocoConjuge").scrollIntoView({behavior:"smooth", block:"start"});
 });
@@ -630,7 +625,6 @@ function criarPad(canvasId, limparId){
   return { estaVazio: () => vazio, imagem: () => cv.toDataURL("image/png") };
 }
 const pad1 = criarPad("sig1","sig1Limpar");
-const pad2 = criarPad("sig2","sig2Limpar");
 
 // Data de hoje no campo de data
 $("dataass").value = new Date().toISOString().slice(0,10);
@@ -658,11 +652,6 @@ function validar(){
   if (pad1.estaVazio()){
     $("sigBloco1").scrollIntoView({behavior:"smooth", block:"center"});
     mostrarStatus("erro","Falta a sua assinatura — assine no campo indicado antes de baixar a ficha.");
-    return false;
-  }
-  if ($("temConjuge").checked && pad2.estaVazio()){
-    $("sigBloco2").scrollIntoView({behavior:"smooth", block:"center"});
-    mostrarStatus("erro","Falta a assinatura do cônjuge / 2º proponente.");
     return false;
   }
   return true;
@@ -760,9 +749,8 @@ function montarPrintView(){
       da Lei Geral de Proteção de Dados (Lei nº 13.709/2018).
       ${$("lgpd").checked ? "&#9745; AUTORIZADO" : "&#9744; NÃO AUTORIZADO"}</div>
     <div class="p-ass">
-      <div><img src="${pad1.imagem()}" style="display:block; width:200px; height:57px; object-fit:contain; margin:-62px auto 5px;">${tipoPJ() ? "Assinatura do representante legal" : "Assinatura do 1º proponente"}</div>
-      ${$("temConjuge").checked ? `<div><img src="${pad2.imagem()}" style="display:block; width:200px; height:57px; object-fit:contain; margin:-62px auto 5px;">Assinatura do cônjuge / 2º proponente</div>` : ""}
-      <div>Local e data:<br>${val("localass")} — ${dataBR(val("dataass"))}</div>
+      <div class="p-sigline"><img src="${pad1.imagem()}" style="display:block; width:200px; height:57px; object-fit:contain; margin:-62px auto 5px;">${tipoPJ() ? "Assinatura do representante legal" : "Assinatura do cliente"}</div>
+      <div class="p-localdata">${val("localass")} — ${dataBR(val("dataass"))}</div>
     </div>`;
   $("printArea").innerHTML = html;
 }
@@ -818,13 +806,54 @@ async function gerarPdf(){
   return pdfBlob;
 }
 
+/* ---------- Registro no banco de dados da Planik (invisível ao cliente) ---------- */
+async function registrarFicha(pdfBlob){
+  try{
+    if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey) return;
+    const h = { "apikey": CONFIG.supabaseKey, "Authorization": "Bearer " + CONFIG.supabaseKey };
+    // 1) Guarda o PDF assinado no cofre de arquivos
+    let pdfPath = null;
+    if (pdfBlob){
+      const carimbo = new Date().toISOString().slice(0,19).replace(/[:T]/g, "-");
+      const caminho = CONFIG.versao.toLowerCase() + "/" + carimbo + "_" + nomeArquivo();
+      const r = await fetch(CONFIG.supabaseUrl + "/storage/v1/object/fichas-pdf/" + caminho, {
+        method: "POST", headers: { ...h, "Content-Type": "application/pdf" }, body: pdfBlob
+      });
+      if (r.ok) pdfPath = caminho;
+    }
+    // 2) Grava os dados estruturados na tabela
+    const pj = tipoPJ();
+    fetch(CONFIG.supabaseUrl + "/rest/v1/fichas", {
+      method: "POST",
+      headers: { ...h, "Content-Type": "application/json", "Prefer": "return=minimal" },
+      body: JSON.stringify({
+        versao: CONFIG.versao,
+        tipo_pessoa: radio("tipo_pessoa"),
+        cliente_planik: radio("cliente_planik"),
+        nome: val("p1_nome") || val("pj_razao") || "(sem nome)",
+        cpf: val("p1_cpf") || null,
+        cnpj: pj ? (val("pj_cnpj") || null) : null,
+        razao_social: pj ? (val("pj_razao") || null) : null,
+        empreendimento: val("empreendimento") || null,
+        unidade: val("unidade") || null,
+        email: val("p1_email") || null,
+        celular: val("p1_cel") || null,
+        dados: coletar(),
+        pdf_path: pdfPath
+      }),
+      keepalive: true
+    }).catch(() => {});
+  } catch(e){ /* silencioso — o download do cliente nunca é afetado */ }
+}
+
 /* ---------- Botão único: baixa o PDF da ficha ---------- */
 $("btnPdf").addEventListener("click", async () => {
   if (!validar()) return;
   const btn = $("btnPdf"); btn.disabled = true;
   mostrarStatus("ok","Gerando o PDF da sua ficha…");
   try {
-    await gerarPdf();
+    const pdfBlob = await gerarPdf();
+    registrarFicha(pdfBlob);
     mostrarStatus("ok","PDF baixado com sucesso! Agora é só enviar o arquivo ao seu gerente de vendas.");
   } catch(e){
     mostrarStatus("erro","Não foi possível gerar o PDF: " + e.message);
