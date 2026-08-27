@@ -121,6 +121,17 @@
 
   <form id="ficha" novalidate>
 
+    <!-- ATENDIMENTO -->
+    <section>
+      <div class="sec-titulo">Atendimento</div>
+      <div class="sec-corpo grade">
+        <div class="campo c-6"><label for="atend1" id="atend1Label">Campo 1</label>
+          <input type="text" id="atend1"></div>
+        <div class="campo c-6"><label for="atend2" id="atend2Label">Campo 2</label>
+          <input type="text" id="atend2"></div>
+      </div>
+    </section>
+
     <!-- TIPO DE CADASTRO -->
     <section>
       <div class="sec-titulo">Tipo de cadastro</div>
@@ -630,6 +641,19 @@ const pad1 = criarPad("sig1","sig1Limpar");
 $("dataass").value = new Date().toISOString().slice(0,10);
 $("linhaVersao").textContent = CONFIG.versao.charAt(0) + CONFIG.versao.slice(1).toLowerCase();
 
+// Atendimento: campos variam por versão (gerente sempre obrigatório)
+const ATEND = CONFIG.versao === "PARCERIAS"
+  ? { c1: {rotulo: "Gerente", obrig: true},  c2: {rotulo: "Imobiliária", obrig: false} }
+  : { c1: {rotulo: "Corretor", obrig: false}, c2: {rotulo: "Gerente", obrig: true} };
+$("atend1Label").innerHTML = ATEND.c1.rotulo + (ATEND.c1.obrig ? ' <span class="ob">*</span>' : '');
+$("atend2Label").innerHTML = ATEND.c2.rotulo + (ATEND.c2.obrig ? ' <span class="ob">*</span>' : '');
+$("atend1").required = ATEND.c1.obrig;
+$("atend2").required = ATEND.c2.obrig;
+$("atend1").placeholder = "Nome do " + ATEND.c1.rotulo.toLowerCase();
+$("atend2").placeholder = ATEND.c2.rotulo === "Imobiliária" ? "Nome da imobiliária" : "Nome do gerente";
+function valGerente(){ return CONFIG.versao === "PARCERIAS" ? val("atend1") : val("atend2"); }
+function valParceiro(){ return CONFIG.versao === "PARCERIAS" ? val("atend2") : val("atend1"); }
+
 /* ---------- Validação geral ---------- */
 function validar(){
   const form = $("ficha");
@@ -669,6 +693,8 @@ function coletar(){
   const temConj = $("temConjuge").checked;
   const pj = tipoPJ();
   const dados = [
+    ["ATENDIMENTO", [
+      [ATEND.c1.rotulo, val("atend1")],[ATEND.c2.rotulo, val("atend2")]]],
     ["TIPO DE CADASTRO", [
       ["Tipo de pessoa", radio("tipo_pessoa")],["Já é cliente Planik", radio("cliente_planik")]]],
     ["EMPREENDIMENTO", [
@@ -838,6 +864,8 @@ async function registrarFicha(pdfBlob){
         unidade: val("unidade") || null,
         email: val("p1_email") || null,
         celular: val("p1_cel") || null,
+        gerente: valGerente() || null,
+        parceiro: valParceiro() || null,
         dados: coletar(),
         pdf_path: pdfPath
       }),
